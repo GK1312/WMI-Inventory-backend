@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.python-version
+
+# Poetry
+poetry.lock.bak
+
+# Celery beat (workers module, once it exists) - runtime schedule/lock
+# files, never source
+celerybeat-schedule
+celerybeat.pid
+
+# Environment files with real secrets - only *.example files are committed
+.env
+.env.development
+.env.uat
+.env.production
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Docker/local volumes
+docker/pgdata/
+docker/redisdata/
+
+# Real credentials for docker-compose.services.yml - only .example is committed
+docker/.env.services

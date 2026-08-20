@@ -1,0 +1,83 @@
+# Single-machine local dev: Postgres, Redis, Vault AND the api all run here
+# via Docker, bound to 127.0.0.1 only (not reachable from the LAN).
+#
+# For a two-machine setup - external services on another laptop, api
+# running on this one - use docker-compose.services.yml on the OTHER
+# machine instead of this file, and point THIS laptop's .env.{environment}
+# at that machine's LAN IP. See ../README.md, "Running services on another
+# laptop".
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: wmi
+      POSTGRES_USER: wmi
+      POSTGRES_PASSWORD: devpass
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wmi"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    command: >
+      redis-server --appendonly yes
+                   --maxmemory 512mb
+                   --maxmemory-policy noeviction
+                   --requirepass devpass
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "devpass", "ping"]
+      interval: 5s
+
+  # Dev mode only: in-memory, unsealed automatically, fixed root token.
+  # UAT/production point at a real Vault with AppRole auth - see
+  # .env.uat.example / .env.production.example.
+  vault:
+    image: hashicorp/vault:2.0.4
+    cap_add: ["IPC_LOCK"]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: dev-only-root-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    ports: ["127.0.0.1:8200:8200"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-qO-",
+          "http://localhost:8200/v1/sys/health?standbyok=true",
+        ]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    environment:
+      ENVIRONMENT: development
+      DEBUG: "true"
+      LOG_LEVEL: DEBUG
+      DATABASE_URL: postgresql+asyncpg://wmi:devpass@postgres:5432/wmi
+      DATABASE_REPLICA_URL: postgresql+asyncpg://wmi:devpass@postgres:5432/wmi
+      REDIS_URL: redis://:devpass@redis:6379/0
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: dev-only-root-token
+      JWT_SECRET: dev-only-secret-change-me-please-32chars
+      CORS_ALLOW_ORIGINS: '["http://localhost:4200"]'
+    ports: ["8000:8000"] # the api itself stays reachable - that's the point
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      vault: { condition: service_healthy }
+    command: uvicorn app.main:app --host 0.0.0.0 --reload
+    volumes:
+      - ../app:/app/app
+
+volumes:
+  pgdata: {}
+  redisdata: {}

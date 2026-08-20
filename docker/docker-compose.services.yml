@@ -1,0 +1,60 @@
+# External services ONLY - Postgres, Redis, Vault - meant to run on a
+# separate machine from the api (e.g. a second laptop acting as a shared
+# dev/UAT-stand-in services host). Ports are published on all interfaces
+# (the default) so other machines on the LAN can reach them, so - unlike
+# docker-compose.yml's local-only setup - passwords are REQUIRED, not
+# optional: this file refuses to start without them.
+#
+# Setup on the services machine:
+#   1. cp .env.services.example .env.services   (then edit it - real passwords)
+#   2. docker compose -f docker-compose.services.yml --env-file .env.services up -d
+#   3. Open Windows Firewall for 5432/6379/8200, scoped to your LAN subnet
+#      (see ../README.md, "Running services on another laptop")
+#
+# Vault still runs in DEV MODE here (in-memory, single fixed root token, no
+# TLS) - that's fine for a personal dev/UAT stand-in on a trusted LAN, but
+# it is NOT equivalent to a real UAT/production Vault. Replace it with a
+# properly initialized, unsealed, TLS-terminated Vault + AppRole auth before
+# this represents anything you'd call a real UAT environment.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: wmi
+      POSTGRES_USER: wmi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.services}
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wmi"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    command: >
+      redis-server --appendonly yes
+                   --maxmemory 512mb
+                   --maxmemory-policy noeviction
+                   --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.services}
+    ports: ["6379:6379"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+
+  vault:
+    image: hashicorp/vault:2.0.4
+    cap_add: ["IPC_LOCK"]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN_ID:?set VAULT_DEV_ROOT_TOKEN_ID in .env.services}
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    ports: ["8200:8200"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8200/v1/sys/health?standbyok=true"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata: {}
+  redisdata: {}

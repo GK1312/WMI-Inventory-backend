@@ -1,0 +1,84 @@
+[tool.poetry]
+name = "wmi-inventory-api"
+version = "0.1.0"
+description = "WMI Inventory v3 backend - FastAPI API + Celery workers (see ../backend.txt for the full design)"
+authors = ["Gaurav Kadam <gaurav.kadam.dev@gmail.com>"]
+readme = "README.md"
+packages = [{ include = "app" }]
+
+[tool.poetry.dependencies]
+python = "^3.14"
+fastapi = "^0.141.1"
+uvicorn = { extras = ["standard"], version = "^0.52.3" }
+pydantic = "^2.13.4"
+pydantic-settings = "^2.15.0"
+python-multipart = "^0.0.32"
+websockets = "^17.0.1"
+sqlalchemy = { extras = ["asyncio"], version = "^2.0.52" }
+asyncpg = "^0.31.0"
+alembic = "^1.19.1"
+psycopg = { extras = ["binary"], version = "^3.3.4" }
+redis = "^8.1.0"
+celery = "^5.6.3"
+python-jose = { extras = ["cryptography"], version = "^3.5.0" }
+passlib = { extras = ["argon2"], version = "^1.7.4" }
+slowapi = "^0.1.10"
+hvac = "^2.4.0"
+prometheus-client = "^0.26.0"
+structlog = "^26.1.0"
+cachetools = "^7.1.7"
+opentelemetry-api = "^1.44.0"
+opentelemetry-sdk = "^1.44.0"
+opentelemetry-instrumentation-fastapi = ">=0.65b0"
+opentelemetry-exporter-otlp-proto-grpc = "^1.44.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.1.1"
+pytest-asyncio = "^1.4.0"
+pytest-cov = "^7.1.0"
+httpx = "^0.28.1"
+ruff = "^0.16.3"
+black = "^26.5.1"
+mypy = "^2.3.1"
+pre-commit = "^4.6.2"
+types-cachetools = "^7.0.0.20260713"
+types-passlib = "^1.7.7.20260211"
+
+[build-system]
+requires = ["poetry-core>=1.9.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF"]
+ignore = ["E501"] # line length is black's job
+
+[tool.black]
+line-length = 100
+target-version = ["py314"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+show_error_codes = true
+
+[[tool.mypy.overrides]]
+module = ["hvac.*", "jose.*", "passlib.*", "slowapi.*", "celery.*"]
+ignore_missing_imports = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --cov=app --cov-report=term-missing"

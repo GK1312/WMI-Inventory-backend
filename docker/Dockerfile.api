@@ -1,0 +1,28 @@
+# ---- build ----
+FROM python:3.14-slim AS builder
+ENV PIP_NO_CACHE_DIR=1 PYTHONDONTWRITEBYTECODE=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential libpq-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --upgrade pip poetry poetry-plugin-export
+WORKDIR /app
+COPY pyproject.toml poetry.lock* ./
+RUN poetry export -f requirements.txt --without-hashes --without dev -o requirements.txt \
+    && pip install --prefix=/install -r requirements.txt
+
+# ---- runtime ----
+FROM python:3.14-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libpq5 curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -m -u 10001 appuser
+COPY --from=builder /install /usr/local
+WORKDIR /app
+COPY app/ ./app/
+COPY alembic.ini ./
+USER appuser
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD curl -fsS http://localhost:8000/api/v1/health/live || exit 1
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers"]
