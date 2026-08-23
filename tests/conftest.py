@@ -6,9 +6,6 @@ from collections.abc import AsyncIterator
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-# Set before anything imports app.core.config, so Settings() has valid
-# (not necessarily reachable) values to validate against. These are
-# deliberately fake - tests that need a real dependency mock it directly.
 os.environ.setdefault("ENVIRONMENT", "development")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test")
 os.environ.setdefault("DATABASE_REPLICA_URL", "postgresql+asyncpg://test:test@localhost:5432/test")
